@@ -1,0 +1,111 @@
+{
+  "name": "mta-cheatsheet-first-to-last",
+  "folder": "2027-01-mta-cheatsheet-first-to-last",
+  "title": "Wireshark cheat sheet: a malware pcap, filter by filter",
+  "style": "terminal",
+  "prompt": "malware",
+  "accent": "#F5B83D",
+  "series": "cheat sheet",
+  "footer": "Vlad Guliakin · github.com/dancemonk/malware-traffic-analysis",
+  "base_dir": "malware-traffic-analysis/2026-08-09-first-to-last/screenshots",
+  "slides": [
+    {
+      "type": "cover",
+      "ascii": "PCAP",
+      "kicker": "first to last · formbook/xloader",
+      "title": "The alerts covered 6 domains. These Wireshark filters found all 15.",
+      "sub": "The filters from my FormBook/XLoader case, in the order I used them. Exercise pcap from malware-traffic-analysis.net. Save it for your next pcap."
+    },
+    {
+      "type": "text",
+      "cmd": "cat 00-before.txt",
+      "title": "Before the first filter",
+      "bullets": [
+        "Add an `http.content_length` column. The Length column shows only the last TCP segment, not the HTTP body.",
+        "Add a `frame.time_delta_displayed` column. Measure intervals, don't estimate them.",
+        "Find the normal traffic first (here: Windows Update) and leave it out."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 01-scope.txt",
+      "title": "Which hosts talked to the alert IPs?",
+      "bullets": [
+        "Only the alert IPs: `ip.addr in {<alert IPs>}`",
+        "Who talked to them: Statistics → Conversations → IPv4, with \"Limit to display filter\"",
+        "Proof by zero: add `&& !(ip.addr == <host>)`. Expect Displayed: 0."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 02-who.txt",
+      "title": "Who is behind the IP?",
+      "bullets": [
+        "Host, IP, MAC:\n`dhcp.option.hostname == \"<host>\"`,\nthen read options 12, 50 and 61",
+        "User:\n`kerberos.CNameString && ip.addr == <ip> &&`\n`!(kerberos.CNameString contains \"$\")`",
+        "Full name:\n`samr && ip.addr == <ip> &&`\n`_ws.col.info contains \"QueryUserInfo\"`",
+        "Check each fact in a second protocol. Write down the ones you can't."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 03-behavior.txt",
+      "title": "Follow the host, not only the alerts",
+      "bullets": [
+        "C2 path pattern:\n`http.request && ip.src == <host> &&`\n`http.request.uri matches \"^/[a-z0-9]{4}/\"`",
+        "One domain's rhythm:\n`ip.addr == <c2 ip> && http`,\nwith the time delta column",
+        "In my case: 131 requests to 15 domains. The alerts covered 6 of them."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 04-second-method.txt",
+      "title": "Same traffic, second method",
+      "bullets": [
+        "Fake browser string:\n`ip.src == <host> &&`\n`http.user_agent contains \"<string>\"`",
+        "Real browser on the same host:\n`http.user_agent contains \"<browser>\"`",
+        "Both methods picked the same 131 requests, so the User-Agent is hardcoded in the malware. More in my Dec 4 post."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 05-exfil.txt",
+      "title": "How much did it send?",
+      "bullets": [
+        "POST sizes:\n`http.request.method == \"POST\" &&`\n`ip.src == <host>`, with the `http.content_length` column",
+        "Add up the POST bodies per visit. Here every visit to a suspicious domain added up to 283,087 bytes (by Content-Length).",
+        "More in my Dec 11 post."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 06-decoy.txt",
+      "title": "C2 or decoy?",
+      "bullets": [
+        "How one server answers:\n`ip.addr == <ip> && http`,\nthen Follow HTTP Stream. Read the status and the Server header.",
+        "A real site in the list (here a news site) goes on \"do not block\".",
+        "Then check the registration date. Without the malware config, most stay unconfirmed.",
+        "Shared CDN IP? Block the domain, not the IP."
+      ]
+    },
+    {
+      "type": "text",
+      "cmd": "cat 07-hunt.txt",
+      "title": "Hunt on other hosts",
+      "bullets": [
+        "Proxy logs, User-Agent (one string):\n`Mozilla/5.0 (Windows NT 6.2; rv:39.0)`\n`Gecko/20100101 Firefox/39.0`",
+        "Proxy logs, URI: `^/[a-z0-9]{4}/\\?2kn1=`",
+        "These searches check every host, not only the one in the alert."
+      ]
+    },
+    {
+      "type": "end",
+      "cmd": "exit",
+      "title": "The full write-up",
+      "body": [
+        "Every filter with its result, frame numbers, screenshots, IOCs and the ticket actions."
+      ],
+      "link": "github.com/dancemonk/malware-traffic-analysis"
+    }
+  ]
+}
